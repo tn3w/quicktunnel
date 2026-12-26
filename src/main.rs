@@ -282,15 +282,17 @@ fn load_host_key() -> Result<PrivateKey, Box<dyn Error>> {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let key = load_host_key()?;
+    let host_key = key.public_key().to_openssh()?;
+
+    let mut config = Config::default();
+    config.keys = vec![key];
+    config.keepalive_interval = Some(Duration::from_secs(30));
+    config.auth_rejection_time_initial = Some(Duration::ZERO);
+
     let app = App {
         domain: std::env::var("DOMAIN").unwrap_or_else(|_| "tn3w.dev".into()),
-        host_key: key.public_key().to_openssh()?,
-        ssh: Arc::new(Config {
-            keys: vec![key],
-            keepalive_interval: Some(Duration::from_secs(30)),
-            auth_rejection_time_initial: Some(Duration::ZERO),
-            ..Default::default()
-        }),
+        host_key,
+        ssh: Arc::new(config),
         tunnels: Default::default(),
         next_send: Arc::new(Mutex::new(Instant::now())),
     };
